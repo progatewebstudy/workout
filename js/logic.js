@@ -60,17 +60,23 @@ export function buildChecklist(menus, part, settings) {
 export const checkKey = (name, set) => `${name}#${set}`;
 
 /** その日のチェック済みセット。完了後に記録したものだけを数える（完了でチェックが消える） */
-export function activeChecks(logs, sessions, date) {
+/** 今日のチェックとして数えるログ（その日の完了時刻より後のもの） */
+function activeLogs(logs, sessions, date) {
   const done = sessionsOn(sessions, date).map((s) => s.completedAt || '99:99');
   // "17:50"（秒なし）の完了は "17:50:59" とみなす
   const cutoff = done.length ? done.map((t) => (t.length === 5 ? `${t}:59` : t)).sort().at(-1) : '';
+  return logs.filter((l) => l.date === date && !(cutoff && !((l.time || '') > cutoff)));
+}
+export function activeChecks(logs, sessions, date) {
   const map = new Map();
-  for (const l of logs) {
-    if (l.date !== date) continue;
-    if (cutoff && !((l.time || '') > cutoff)) continue;
-    map.set(checkKey(l.exercise, Number(l.set) || 1), l);
-  }
+  for (const l of activeLogs(logs, sessions, date)) map.set(checkKey(l.exercise, Number(l.set) || 1), l);
   return map;
+}
+/** 同じ種目・同じセットのチェック済みログをすべて返す（二重に記録された行もまとめて外すため） */
+export function checkLogsFor(logs, sessions, date, log) {
+  const key = checkKey(log.exercise, Number(log.set) || 1);
+  const hits = activeLogs(logs, sessions, date).filter((l) => checkKey(l.exercise, Number(l.set) || 1) === key);
+  return hits.length ? hits : [log];
 }
 export function nextPending(groups, checks) {
   for (const g of groups) for (const it of g.items) for (let s = 1; s <= it.sets; s++) if (!checks.has(checkKey(it.name, s))) return { item: it, set: s };

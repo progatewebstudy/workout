@@ -1,7 +1,7 @@
 // 画面の組み立てと操作
 import {
   WARMUP, dateStr, timeStr, fmtDate, addDays, normalizeSettings, nextPart, sessionsOn, buildChecklist, checkKey,
-  activeChecks, nextPending, progress, loadText, loadSpeech, officialWeights, weightStats, applyAction,
+  activeChecks, checkLogsFor, nextPending, progress, loadText, loadSpeech, officialWeights, weightStats, applyAction,
   exportCsv, importRows, detectCsvKind, CSV_SPECS, newId,
 } from './logic.js';
 import { createApi, loadConfig, saveConfig, Outbox, LS } from './api.js';
@@ -43,15 +43,23 @@ function cleanConfig(apiUrl, token) {
 const today = () => dateStr();
 
 /* ============================== 読み込み・書き込み ============================== */
+let writeSeq = 0; // 画面で書き込み操作をした回数（読み込み中の操作を見分けるため）
 async function refresh() {
   state.loading = true;
   renderStatus();
   try {
-    await outbox.flush(); // 送信待ちを先に送る（送れないときは手元の表示を残す）
-    if (outbox.size === 0) {
-      state.data = await api.call('getAll');
+    // 読み込みの途中でチェックなどを操作すると、古い内容で画面が上書きされてしまう。
+    // そのときは読み込み結果を捨てて、送信が済んでから読み直す（最大3回）
+    for (let i = 0; i < 3; i++) {
+      await outbox.flush(); // 送信待ちを先に送る（送れないときは手元の表示を残す）
+      if (outbox.size !== 0 || outbox.busy) break;
+      const seq = writeSeq;
+      const data = await api.call('getAll');
+      if (seq !== writeSeq || outbox.size !== 0) continue;
+      state.data = data;
       LS.set('cache', state.data);
       state.loadError = '';
+      break;
     }
   } catch (e) {
     state.loadError = e.message || String(e);
@@ -63,6 +71,7 @@ async function refresh() {
 
 /** 画面にすぐ反映してから、シートへ送る */
 function perform(action, payload) {
+  writeSeq++;
   const result = applyAction(state.data, action, payload);
   LS.set('cache', state.data);
   outbox.push(action, payload);
@@ -92,7 +101,11 @@ function checkSet(item, groupPart, set, source = 'app') {
   perform('addLog', log);
   return { log };
 }
-function uncheck(log) { perform('deleteLog', { id: log.id }); }
+/** チェックを外す。同じセットが二重に記録されていたら、その行もまとめて消す */
+function uncheck(log) {
+  const date = log.date || today();
+  for (const l of checkLogsFor(state.data.logs, state.data.sessions, date, log)) perform('deleteLog', { id: l.id });
+}
 
 function completeDay(source = 'app') {
   const m = todayModel();
