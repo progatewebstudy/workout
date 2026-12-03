@@ -8,7 +8,45 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="筋トレ記録">
   <title>筋トレ記録</title>
-  <link rel="stylesheet" href="css/style.css">
+  <!--
+    版番号（v=）: 更新してアップロードするときは、このファイルの「v=」の数字と version.txt を同じ数だけ上げる。
+    手で直さずに `node tools/bump-version.mjs` を実行すれば、まとめて1つ上がる。
+  -->
+  <script>
+    // スマホに古い版が残っていたら、新しい版を取り直して開き直す
+    (function () {
+      var APP_VERSION = '6';
+      window.APP_VERSION = APP_VERSION;
+      function check() {
+        fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (v) {
+            v = v.trim();
+            if (!v || v === APP_VERSION) return;
+            var key = 'reloadedFor';
+            try { if (sessionStorage.getItem(key) === v) return; sessionStorage.setItem(key, v); } catch (e) { /* 無視 */ }
+            Promise.all([fetch('./', { cache: 'reload' }), fetch('index.html', { cache: 'reload' })])
+              .catch(function () {})
+              .then(function () { location.reload(); });
+          })
+          .catch(function () { /* 電波がないときは今の版のまま使う */ });
+      }
+      check();
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+    })();
+  </script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/app.js": "./js/app.js?v=6",
+      "./js/api.js": "./js/api.js?v=6",
+      "./js/logic.js": "./js/logic.js?v=6",
+      "./js/voice.js": "./js/voice.js?v=6",
+      "./js/initial-data.js": "./js/initial-data.js?v=6"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +62,6 @@
     <button data-tab="history"><span>📅</span>履歴</button>
     <button data-tab="settings"><span>⚙️</span>設定</button>
   </nav>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>
