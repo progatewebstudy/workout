@@ -238,7 +238,7 @@ function viewVoice() {
   // Claude のプロジェクトが設定されていれば、音声モード開始で Claude アプリを開く（アプリ内の音声モードは控えとして残す）
   const mainBtn = claudeUrl && !v.on
     ? `<a class="btn voice-btn off" href="${h(claudeUrl)}" target="_blank" rel="noopener">🎤 音声モード開始（Claude）</a>
-       <p class="muted">Claude アプリの「筋トレ記録」が開いたら、入力欄の右の波形ボタンを押して話しかけてください。記録はこの画面に数秒で反映されます。</p>
+       <p class="muted">Claude アプリの「筋トレ記録」が開いたら、「＋」で新しいチャットを始め、入力欄の右の波形ボタンを押して話しかけてください。記録はこの画面に数秒で反映されます。</p>
        <button class="btn small ghost" data-act="voiceToggle">このアプリの音声モードを使う</button>`
     : `<button class="btn voice-btn ${v.status}" data-act="voiceToggle">🎤 ${h(label)}</button>`;
   return `
