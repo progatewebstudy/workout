@@ -35,24 +35,36 @@ function longestCommon(a, b) {
 }
 
 /** 今日のチェックリストから、話した文に一番近い種目を探す */
-export function matchExercise(s, groups, checks) {
+// preferChecked: 取り消しのときは、チェック済みのセットがある種目を優先する
+export function matchExercise(s, groups, checks, { preferChecked = false } = {}) {
   const cands = [];
   let order = 0;
   for (const g of groups) {
     for (const it of g.items) {
       const n = normName(it.name);
       const score = longestCommon(s, n);
-      let pending = false;
-      for (let k = 1; k <= it.sets; k++) if (!checks.has(checkKey(it.name, k))) pending = true;
-      cands.push({ it, group: g, score, ratio: score / n.length, pending, order: order++ });
+      let pending = false, checked = false;
+      for (let k = 1; k <= it.sets; k++) { if (checks.has(checkKey(it.name, k))) checked = true; else pending = true; }
+      cands.push({ it, group: g, score, ratio: score / n.length, pending, checked, order: order++ });
     }
   }
   const ok = cands.filter((c) => c.score >= Math.min(3, normName(c.it.name).length));
-  ok.sort((a, b) => b.score - a.score || Number(b.pending) - Number(a.pending) || b.ratio - a.ratio || a.order - b.order);
+  const pref = (c) => Number(preferChecked ? c.checked : c.pending);
+  ok.sort((a, b) => b.score - a.score || pref(b) - pref(a) || b.ratio - a.ratio || a.order - b.order);
   return ok[0] || null;
 }
 
+/** 文からセット番号を取り出す（種目名に「1セット目」が入っている種目は 1） */
+function setFrom(s, it) {
+  if (/セット目/.test(it.name)) return 1;
+  const sm = s.match(/(\d+)セット/);
+  return sm ? Number(sm[1]) : null;
+}
+
 const DONE = /終わ|おわ|完了|かんりょう|済|すみ|やった|できた|オッケー|OK|チェック/i;
+const UNDO = /取り?消|とりけし|間違|まちが|元に戻|もとにもど|外し|外す|外して|はずし|はずす/;
+// 種目名を探す前に取り除く言葉（取り消しの言葉そのものや「さっきの」など）
+const UNDO_WORDS = /取り?消し?て?|取り?消す|とりけし(て)?|間違え?た?|まちがえ?た?|元に戻し?て?|もとにもどし?て?|外し?て?|外す|はずし?て?|はずす|のチェック|チェック|さっきの|直前の|ください|して|を|の記録/g;
 
 /**
  * 話した文 → 意図
@@ -64,7 +76,13 @@ export function parseCommand(raw, ctx) {
 
   if (/音声(モード)?(を)?(終了|止め|とめ|オフ)|おしまい|ストップ/.test(s)) return { intent: 'stopVoice' };
   if (/何ができ|なにができ|使い方|ヘルプ/.test(s)) return { intent: 'help' };
-  if (/取り?消|とりけし|間違|まちが|元に戻|もとにもど/.test(s)) return { intent: 'undo' };
+  if (UNDO.test(s)) {
+    // 「ダンベルカール取り消し」「腹筋2セット目外して」のように種目名があれば、その種目のチェックを外す
+    const rest = s.replace(UNDO_WORDS, '');
+    const m = ctx?.groups ? matchExercise(rest, ctx.groups, ctx.checks || new Map(), { preferChecked: true }) : null;
+    if (m) return { intent: 'uncheckItem', item: m.it, part: m.group.part, set: setFrom(rest, m.it) };
+    return { intent: 'undo' };
+  }
 
   if (/体重|たいじゅう|体脂肪|たいしぼう/.test(s)) {
     const w = s.match(/(?:体重|たいじゅう)(?:は|が)?(\d+(?:\.\d+)?)/) || s.match(/(\d+(?:\.\d+)?)キロ/);
@@ -82,12 +100,7 @@ export function parseCommand(raw, ctx) {
   const m = ctx?.groups ? matchExercise(s, ctx.groups, ctx.checks || new Map()) : null;
   if (m) {
     const it = m.it;
-    let set = null;
-    if (/セット目/.test(it.name)) set = 1; // 「ダンベルフライ 1セット目」のように名前にセット番号が入った種目
-    else {
-      const sm = s.match(/(\d+)セット/);
-      if (sm) set = Number(sm[1]);
-    }
+    const set = setFrom(s, it);
     if (DONE.test(s) || set) return { intent: 'checkSet', item: it, part: m.group.part, set };
     return { intent: 'exerciseInfo', item: it };
   }
@@ -104,7 +117,7 @@ export function speechText(text) {
 }
 
 export const HELP_TEXT =
-  '「ダンベルカール1セット目終わった」「次は何」「今日は何の日」「メニュー全部教えて」「残りは」「体重76.1キロ、体脂肪22.8パーセント」「今日の分終わった」「取り消し」「音声モード終了」と話しかけてください。';
+  '「ダンベルカール1セット目終わった」「次は何」「今日は何の日」「メニュー全部教えて」「残りは」「体重76.1キロ、体脂肪22.8パーセント」「今日の分終わった」「取り消し」「ダンベルカール取り消し」「音声モード終了」と話しかけてください。';
 
 /** 聞き取りと読み上げ。読み上げ中は聞き取りを止めて、自分の声を拾わないようにする */
 export class VoiceController {

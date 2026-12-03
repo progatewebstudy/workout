@@ -555,6 +555,21 @@ function runCommand(cmd, source) {
     }
     case 'weightMissing': return '体重の数字が聞き取れませんでした。「体重76.1キロ」のように言ってください。';
     case 'undo': return voiceUndo(true);
+    case 'uncheckItem': {
+      // 指定した種目のチェックを外す。セット番号がなければ、チェック済みの一番後ろのセット
+      const it = cmd.item;
+      const label = (s) => `${it.name}${it.sets > 1 ? `の${s}セット目` : ''}`;
+      let set = cmd.set;
+      if (!set) {
+        for (let s = it.sets; s >= 1; s--) if (m.checks.has(checkKey(it.name, s))) { set = s; break; }
+        if (!set) return `${it.name}はまだ記録されていません。`;
+      }
+      const log = m.checks.get(checkKey(it.name, set));
+      if (!log) return `${label(set)}はまだ記録されていません。`;
+      uncheck(log);
+      state.undoStack = state.undoStack.filter((u) => !(u.type === 'log' && u.log.exercise === it.name && Number(u.log.set) === set));
+      return `${label(set)}の記録を取り消しました。`;
+    }
     case 'help': return HELP_TEXT;
     case 'stopVoice':
       setTimeout(() => { state.voice.on = false; voice.stop(); updateVoiceBox(); }, 1800);
