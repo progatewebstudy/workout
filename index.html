@@ -15,7 +15,7 @@
   <script>
     // スマホに古い版が残っていたら、新しい版を取り直して開き直す
     (function () {
-      var APP_VERSION = '11';
+      var APP_VERSION = '12';
       window.APP_VERSION = APP_VERSION;
       function check() {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -38,15 +38,15 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=11",
-      "./js/api.js": "./js/api.js?v=11",
-      "./js/logic.js": "./js/logic.js?v=11",
-      "./js/voice.js": "./js/voice.js?v=11",
-      "./js/initial-data.js": "./js/initial-data.js?v=11"
+      "./js/app.js": "./js/app.js?v=12",
+      "./js/api.js": "./js/api.js?v=12",
+      "./js/logic.js": "./js/logic.js?v=12",
+      "./js/voice.js": "./js/voice.js?v=12",
+      "./js/initial-data.js": "./js/initial-data.js?v=12"
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -62,6 +62,6 @@
     <button data-tab="history"><span>📅</span>履歴</button>
     <button data-tab="settings"><span>⚙️</span>設定</button>
   </nav>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>
