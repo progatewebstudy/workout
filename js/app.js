@@ -24,6 +24,22 @@ let outbox = new Outbox(api, () => renderStatus());
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const settings = () => normalizeSettings(state.data?.settings);
+
+/** エラーを分かりやすい日本語にする */
+function errorText(msg) {
+  const m = String(msg || '');
+  if (m.includes('unauthorized')) return '合言葉トークンが違います（unauthorized）';
+  if (/Failed to fetch|Load failed|NetworkError|network/i.test(m)) return 'API URL に接続できません。URL が正しいか、電波があるか確認してください';
+  if (m.includes('応答を読めません')) return `API URL が違うようです（${m}）`;
+  return m;
+}
+
+/** 貼り付けた文字から、API URL と合言葉だけを取り出す（前後の説明文や空白が混ざっても大丈夫にする） */
+function cleanConfig(apiUrl, token) {
+  const u = String(apiUrl).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/);
+  const t = String(token).match(/[0-9a-f]{20}/i);
+  return { apiUrl: u ? u[0] : String(apiUrl).trim(), token: t ? t[0] : String(token).trim() };
+}
 const today = () => dateStr();
 
 /* ============================== 読み込み・書き込み ============================== */
@@ -91,8 +107,13 @@ function undoComplete(rec) { perform('undoSession', { date: rec.date, part: rec.
 function render() {
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
   const main = $('#main');
-  if (!state.data) {
-    main.innerHTML = `<div class="card center">${state.loadError ? `<p class="err">読み込めませんでした：${h(state.loadError)}</p><p>「設定」で API URL と合言葉を確認してください。</p>` : '<p>読み込み中…</p>'}</div>`;
+  // 設定画面は、データが読めないときでも必ず開けるようにする（直せなくなるのを防ぐ）
+  if (!state.data && state.tab !== 'settings') {
+    main.innerHTML = `<div class="card center">${state.loadError
+      ? `<p class="err">読み込めませんでした：${h(errorText(state.loadError))}</p>
+         <p>API URL と合言葉トークンを確認してください。</p>
+         <div class="btnrow" style="justify-content:center"><button class="btn primary" data-act="goSettings">設定を開く</button><button class="btn" data-act="refresh">もう一度読み込む</button></div>`
+      : '<p>読み込み中…</p>'}</div>`;
     renderStatus();
     return;
   }
@@ -271,6 +292,8 @@ function viewSettings() {
   const cfg = loadConfig();
   const st = settings();
   return `
+    ${state.loadError ? `<div class="banner" style="background:var(--warn-soft);color:var(--warn)">読み込めませんでした：${h(errorText(state.loadError))}</div>` : ''}
+    ${state.data && !api.demo && !state.loadError ? '<div class="banner ok">✓ スプレッドシートとつながっています</div>' : ''}
     <div class="card"><h2>スプレッドシートとの接続</h2>
       <form data-act="configForm" class="stack">
         <label>API URL（Apps Script のウェブアプリURL）<input name="apiUrl" value="${h(cfg.apiUrl)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url"></label>
@@ -335,6 +358,7 @@ document.addEventListener('click', (e) => {
   } else if (act === 'flush') outbox.flush().then(() => render());
   else if (act === 'showErrors') { alert(outbox.errors.join('\n')); outbox.errors = []; renderStatus(); }
   else if (act === 'refresh') refresh();
+  else if (act === 'goSettings') { state.tab = 'settings'; LS.set('tab', state.tab); render(); }
   else if (act === 'demoReset') { if (confirm('お試しデータを初期状態に戻しますか？')) { api.reset(); refresh(); } }
 });
 
@@ -371,7 +395,7 @@ document.addEventListener('submit', (e) => {
   } else if (f.dataset.act === 'cmdForm') {
     if (fd.cmd.trim()) handleSpeech([fd.cmd.trim()], false);
   } else if (f.dataset.act === 'configForm') {
-    saveConfig({ apiUrl: fd.apiUrl.trim(), token: fd.token.trim() });
+    saveConfig(cleanConfig(fd.apiUrl, fd.token));
     api = createApi();
     outbox = new Outbox(api, () => renderStatus());
     state.data = null;
