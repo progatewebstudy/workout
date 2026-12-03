@@ -44,9 +44,20 @@ const today = () => dateStr();
 
 /* ============================== 読み込み・書き込み ============================== */
 let writeSeq = 0; // 画面で書き込み操作をした回数（読み込み中の操作を見分けるため）
-async function refresh() {
-  state.loading = true;
-  renderStatus();
+let refreshing = false;
+// 画面の描き直しが要るかを比べるための中身（時刻など毎回変わる項目は除く）
+const dataKey = (d) => (d ? JSON.stringify([d.weights, d.menus, d.logs, d.sessions, d.settings]) : '');
+
+/**
+ * シートを読み直す。
+ * poll: true は定期的な読み直し（Claudeアプリなど他から書かれた分を拾う）。
+ *       体重の取り込みはせず、失敗しても表示は変えず、中身が変わったときだけ描き直す。
+ */
+async function refresh({ poll = false } = {}) {
+  if (refreshing && poll) return;
+  refreshing = true;
+  const before = dataKey(state.data);
+  if (!poll) { state.loading = true; renderStatus(); }
   try {
     // 読み込みの途中でチェックなどを操作すると、古い内容で画面が上書きされてしまう。
     // そのときは読み込み結果を捨てて、送信が済んでから読み直す（最大3回）
@@ -54,7 +65,7 @@ async function refresh() {
       await outbox.flush(); // 送信待ちを先に送る（送れないときは手元の表示を残す）
       if (outbox.size !== 0 || outbox.busy) break;
       const seq = writeSeq;
-      const data = await api.call('getAll');
+      const data = await api.call('getAll', poll ? { skipHealth: true } : {});
       if (seq !== writeSeq || outbox.size !== 0) continue;
       state.data = data;
       LS.set('cache', state.data);
@@ -63,11 +74,22 @@ async function refresh() {
       break;
     }
   } catch (e) {
-    state.loadError = e.message || String(e);
+    if (!poll) state.loadError = e.message || String(e);
   } finally {
+    refreshing = false;
     state.loading = false;
-    render();
+    if (!poll || dataKey(state.data) !== before) render();
+    else renderStatus();
   }
+}
+
+/** 定期的な読み直し。画面が見えていないとき・入力中・お試しモードでは読まない */
+const POLL_MS = 15000;
+function pollTick() {
+  if (document.visibilityState !== 'visible' || api.demo || !state.data) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // 打ちかけの内容を消さない
+  refresh({ poll: true });
 }
 
 /** ヘルスコネクトからの取り込み結果を知らせる。announceNone: 新しい記録がないときも知らせる */
@@ -623,12 +645,13 @@ window.addEventListener('online', () => outbox.flush());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (state.voice.on) requestWakeLock(); // 画面に戻ってきたら、画面オン維持を取り直す
-  else refresh();
+  refresh();
 });
 setInterval(() => { if (outbox.size) outbox.flush(); }, 30000);
+setInterval(pollTick, POLL_MS); // Claudeアプリなどがシートに書いた分を、数秒〜十数秒で画面に反映する
 
 render();
 refresh();
 
 // 開発・将来のAI機能用に、現在のデータを要約して取り出せるようにしておく
-window.workoutApp = { state, todayModel, runCommand, parseCommand: (t) => parseCommand(t, todayModel()) };
+window.workoutApp = { state, todayModel, runCommand, refresh, parseCommand: (t) => parseCommand(t, todayModel()) };
