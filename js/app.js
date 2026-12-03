@@ -530,8 +530,15 @@ function runCommand(cmd, source) {
     case 'next': return describeNext(m);
     case 'remaining': return `${m.prog.total} セット中 ${m.prog.done} セット終わりました。残り ${m.prog.total - m.prog.done} セットです。`;
     case 'today': {
+      // 短く：部位、種目数と合計セット数、最初の種目だけ
+      const items = m.groups.flatMap((g) => g.items);
+      if (!items.length) return `今日は${m.part}の日です。メニューが登録されていません。`;
+      const sets = items.reduce((n, it) => n + (Number(it.sets) || 1), 0);
+      return `今日は${m.part}の日です。${items.length}種目、合計${sets}セットです。最初は${items[0].name}、${loadSpeech(items[0])}です。`;
+    }
+    case 'menuAll': {
       const parts = m.groups.map((g) => `${g.part}は、${g.items.map((it) => `${it.name} ${loadSpeech(it)}${it.sets > 1 ? `、${it.sets}セット` : ''}`).join('。')}`);
-      return `今日は${m.part}の日です。${parts.join('。')}。`;
+      return `今日の${m.part}のメニューです。${parts.join('。')}。`;
     }
     case 'completeDay': {
       const rec = completeDay(source);

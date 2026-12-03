@@ -73,6 +73,8 @@ export function parseCommand(raw, ctx) {
     return { intent: 'weightMissing' };
   }
 
+  // 「メニュー全部教えて」は「今日のメニュー」より先に見る
+  if (/(メニュー|めにゅー).*(全部|ぜんぶ|全体|ぜんたい|すべて|全て)|(全部|ぜんぶ|全体|ぜんたい|すべて|全て)の?(メニュー|めにゅー)/.test(s)) return { intent: 'menuAll' };
   if (/何の日|なんの日|なんのひ|今日のメニュー|きょうのメニュー|今日は何|今日はなに|今日何/.test(s)) return { intent: 'today' };
   if (/(次|つぎ)/.test(s) && !DONE.test(s)) return { intent: 'next' };
   if (/残り|のこり|あと(何|なん)/.test(s)) return { intent: 'remaining' };
@@ -95,8 +97,14 @@ export function parseCommand(raw, ctx) {
   return { intent: 'unknown', text: s };
 }
 
+/** 読み上げ用に読み方を直す（画面の文字はそのまま） */
+const READINGS = [[/自重/g, 'じじゅう']];
+export function speechText(text) {
+  return READINGS.reduce((t, [re, to]) => t.replace(re, to), String(text));
+}
+
 export const HELP_TEXT =
-  '「ダンベルカール1セット目終わった」「次は何」「今日は何の日」「残りは」「体重76.1キロ、体脂肪22.8パーセント」「今日の分終わった」「取り消し」「音声モード終了」と話しかけてください。';
+  '「ダンベルカール1セット目終わった」「次は何」「今日は何の日」「メニュー全部教えて」「残りは」「体重76.1キロ、体脂肪22.8パーセント」「今日の分終わった」「取り消し」「音声モード終了」と話しかけてください。';
 
 /** 聞き取りと読み上げ。読み上げ中は聞き取りを止めて、自分の声を拾わないようにする */
 export class VoiceController {
@@ -169,7 +177,7 @@ export class VoiceController {
         if (this.active) setTimeout(() => this.listen(), 300);
         else this.onState('off');
       };
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(speechText(text));
       u.lang = 'ja-JP';
       u.rate = 1.1;
       u.onend = done;
