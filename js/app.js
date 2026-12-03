@@ -59,6 +59,7 @@ async function refresh() {
       state.data = data;
       LS.set('cache', state.data);
       state.loadError = '';
+      healthMessage(data.healthImport, false);
       break;
     }
   } catch (e) {
@@ -66,6 +67,29 @@ async function refresh() {
   } finally {
     state.loading = false;
     render();
+  }
+}
+
+/** ヘルスコネクトからの取り込み結果を知らせる。announceNone: 新しい記録がないときも知らせる */
+function healthMessage(r, announceNone = true) {
+  if (!r) return;
+  if (r.error) { toast(`体重の取り込みに失敗しました：${r.error}`); return; }
+  const a = r.added || [];
+  if (a.length === 1) toast(`体重を取り込みました（${fmtDate(a[0].date)} ${a[0].weight}kg）`);
+  else if (a.length > 1) toast(`体重を${a.length}日分取り込みました`);
+  else if (announceNone) toast('新しい体重の記録はありませんでした');
+}
+
+async function importHealth(btn) {
+  btn.disabled = true;
+  try {
+    const r = await api.call('importHealth');
+    healthMessage(r);
+    if (r.added?.length) await refresh();
+  } catch (e) {
+    toast(`体重の取り込みに失敗しました：${errorText(e.message || String(e))}`);
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -216,7 +240,9 @@ function viewWeight() {
   return `
     <div class="card">
       <h2>体重を記録</h2>
-      ${todayRec ? `<p class="muted">今日は記録済み（${todayRec.weight}kg）。同じ日の正式記録は最初の1回です。</p>` : ''}
+      ${api.demo ? '' : `<p class="muted">体重計の記録は、スマホの「Health Data Export」で「Export now」を押したあと、アプリを開くと自動で取り込みます。</p>
+      <button class="btn small" data-act="importHealth">⬇ ヘルスコネクトから取り込む</button>`}
+      ${todayRec ?`<p class="muted">今日は記録済み（${todayRec.weight}kg）。同じ日の正式記録は最初の1回です。</p>` : ''}
       <form class="weight-form" data-act="weightForm">
         <label>日付<input type="date" name="date" value="${today()}" required></label>
         <label>体重(kg)<input type="number" name="weight" step="0.01" min="30" max="200" inputmode="decimal" required></label>
@@ -371,6 +397,7 @@ document.addEventListener('click', (e) => {
   } else if (act === 'flush') outbox.flush().then(() => render());
   else if (act === 'showErrors') { alert(outbox.errors.join('\n')); outbox.errors = []; renderStatus(); }
   else if (act === 'refresh') refresh();
+  else if (act === 'importHealth') importHealth(el);
   else if (act === 'goSettings') { state.tab = 'settings'; LS.set('tab', state.tab); render(); }
   else if (act === 'demoReset') { if (confirm('お試しデータを初期状態に戻しますか？')) { api.reset(); refresh(); } }
 });
