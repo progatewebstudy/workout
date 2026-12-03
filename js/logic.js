@@ -31,8 +31,6 @@ export function normalizeSettings(raw = {}) {
     rotation: raw.rotation ? list(raw.rotation) : DEFAULT_SETTINGS.rotation,
     skipWarmupParts: raw.skipWarmupParts != null ? list(raw.skipWarmupParts) : DEFAULT_SETTINGS.skipWarmupParts,
     targetWeight: Number(raw.targetWeight) || DEFAULT_SETTINGS.targetWeight,
-    // 音声モードで開く Claude のプロジェクト（https://claude.ai/ で始まるときだけ使う）
-    claudeProjectUrl: /^https:\/\/claude\.ai\/\S+$/.test(String(raw.claudeProjectUrl ?? '').trim()) ? String(raw.claudeProjectUrl).trim() : '',
   };
 }
 

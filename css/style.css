@@ -95,7 +95,6 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 16px 24px; display: flex;
 .voice { display: flex; flex-direction: column; gap: 10px; }
 .voice.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .voice-btn { width: 100%; min-height: 60px; font-size: 1.1rem; }
-a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; color: inherit; }
 .voice-btn.listening { background: var(--err); color: #fff; border-color: var(--err); animation: pulse 1.4s infinite; }
 .voice-btn.speaking { background: var(--ok); color: #fff; border-color: var(--ok); }
 @keyframes pulse { 50% { opacity: 0.75; } }

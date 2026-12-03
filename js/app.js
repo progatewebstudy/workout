@@ -234,18 +234,9 @@ function viewToday() {
 function viewVoice() {
   const v = state.voice;
   const label = { off: '音声モード開始', listening: '聞いています…（タップで終了）', speaking: '話しています…（タップで終了）', denied: 'マイクが許可されていません', unsupported: 'この端末は音声に未対応' }[v.status] || '音声モード';
-  const claudeUrl = settings().claudeProjectUrl;
-  // Claude のプロジェクトが設定されていれば、音声モード開始で Claude アプリを開く（アプリ内の音声モードは控えとして残す）
-  const mainBtn = claudeUrl && !v.on
-    ? `<a class="btn voice-btn off" href="${h(claudeUrl)}" target="_blank" rel="noopener">🎤 音声モード開始（Claude）</a>
-       <p class="muted">${/\/chat\//.test(claudeUrl)
-         ? 'Claude のチャットが開いたら、入力欄の右の波形ボタンを押して話しかけてください。'
-         : 'Claude アプリの「筋トレ記録」が開いたら、「＋」で新しいチャットを始め、入力欄の右の波形ボタンを押して話しかけてください。'}記録はこの画面に数秒で反映されます。</p>
-       <button class="btn small ghost" data-act="voiceToggle">このアプリの音声モードを使う</button>`
-    : `<button class="btn voice-btn ${v.status}" data-act="voiceToggle">🎤 ${h(label)}</button>`;
   return `
     <div class="voice card ${v.on ? 'active' : ''}">
-      ${mainBtn}
+      <button class="btn voice-btn ${v.status}" data-act="voiceToggle">🎤 ${h(label)}</button>
       ${v.on || v.log.length ? `
         <div class="voice-heard">${v.interim ? `<span class="muted">${h(v.interim)}</span>` : v.heard ? `「${h(v.heard)}」` : '<span class="muted">話しかけてください</span>'}</div>
         ${v.reply ? `<div class="voice-reply">${h(v.reply)}</div>` : ''}
@@ -377,7 +368,6 @@ function viewSettings() {
       <p>ローテーション：${st.rotation.map(h).join(' → ')}</p>
       <p>ウォームアップなし：${st.skipWarmupParts.map(h).join('、') || 'なし'}</p>
       <p>目標体重：${st.targetWeight}kg</p>
-      <p>音声モードで開く Claude：${st.claudeProjectUrl ? '設定済み' : '未設定（このアプリの音声モードを使います）'}</p>
       <p class="muted">変更はスプレッドシートの「設定」シートで行い、ここで「再読み込み」してください。</p>
       <button class="btn small" data-act="refresh">再読み込み</button>
     </div>`;
